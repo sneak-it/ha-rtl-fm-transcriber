@@ -8,17 +8,25 @@ template:
         state: >-
           {{ 'Active' if (trigger.payload_json.text | default('') | trim) | length > 3 else 'Idle' }}
         attributes:
-          # Parse incoming message and append to existing history array
-          # Keeps only the last 20 entries to prevent unbounded growth
+          # Last 48h of messages, capped at 500. Pruning only runs on a new message,
+          # so the card filters to 24h again.
           history: >-
-            {% set new_entry = trigger.payload_json | default({}) %}
-            {% set current = state_attr('sensor.radio_transcription_history', 'history') | default([], true) %}
-            {% set updated = current + [new_entry] %}
-            {% set limited = updated[-20:] %}
-            {{ limited | tojson }}
+            {% set cutoff = as_timestamp(now()) - 172800 %}
+            {% set ns = namespace(kept=[]) %}
+            {% for e in state_attr('sensor.radio_transcription_history', 'history') | default([], true) if as_timestamp(e.timestamp, 0) > cutoff %}
+              {% set ns.kept = ns.kept + [e] %}
+            {% endfor %}
+            {{ (ns.kept + [trigger.payload_json | default({})])[-500:] | tojson }}
           last_transcription: "{{ trigger.payload_json.text | default('') }}"
           last_frequency: "{{ trigger.payload_json.frequency | default('') }}"
           last_timestamp: "{{ trigger.payload_json.timestamp | default('') }}"
+
+# 24h of history exceeds the recorder's 16 KB attribute limit. Restart restore
+# doesn't use the recorder. Merge into your existing recorder: block if you have one.
+recorder:
+  exclude:
+    entities:
+      - sensor.radio_transcription_history
 
 # ----------------------------------------------------------
 # Optional Automation: Transcription Notifications

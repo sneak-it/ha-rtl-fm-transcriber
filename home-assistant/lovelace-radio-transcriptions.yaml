@@ -2,81 +2,49 @@
 # RTL-FM Transcription Stream - Lovelace Dashboard Card
 # ============================================================
 #
+# Requires card-mod (HACS) for the scrolling feed and compact players.
+#
 # The inline <audio> player below needs recordings to be reachable at /local/,
 # so it only works with audio_public_www: true. That path is served WITHOUT
 # authentication; with the default (audio_public_www: false) recordings live
 # under /media and the payload's audio_url is a media-source:// URI, which you
 # play through the Media browser or media_player.play_media instead.
 
-type: vertical-stack
-cards:
-  - type: custom:stack-in-card
-    cards:
-      - type: horizontal-stack
-        cards:
-          - type: custom:mushroom-template-card
-            primary: Radio Transcriptions
-            secondary: >-
-              {{ state_attr('sensor.radio_transcription_history', 'history') |
-              default([], true) | length }} recent
-            icon: mdi:radio-handheld
-            icon_color: blue
-            entity: sensor.radio_transcription_history
-            tap_action:
-              action: more-info
-          - type: custom:mushroom-template-card
-            primary: >-
-              {{ state_attr('sensor.radio_transcription_history',
-              'last_transcription') | default('Waiting for transcriptions...',
-              true) | truncate(40, true, '...') }}
-            secondary: >-
-              {{ state_attr('sensor.radio_transcription_history',
-              'last_timestamp') | default('N/A', true) }} | {{
-              state_attr('sensor.radio_transcription_history', 'last_frequency')
-              | default('N/A', true) }} MHz
-            icon: mdi:message-text
-            icon_color: green
-            entity: sensor.radio_transcription_history
-            tap_action:
-              action: more-info
-  - type: markdown
-    content: >-
-      {% set history = state_attr('sensor.radio_transcription_history',
-      'history') | default([], true) %}
+type: markdown
+content: |
+  {%- set sensor = 'sensor.radio_transcription_history' %}
+  {%- set cutoff = as_timestamp(now()) - 86400 %}
+  {%- set ns = namespace(recent=[]) %}
+  {%- for e in state_attr(sensor, 'history') | default([], true) if as_timestamp(e.timestamp, 0) > cutoff %}
+  {%- set ns.recent = [e] + ns.recent %}
+  {%- endfor %}
+  <ha-icon icon="mdi:radio-handheld"></ha-icon> **Radio Transcriptions** <small>{{ state_attr(sensor, 'last_frequency') | default('?', true) }} MHz · {{ ns.recent | length }} in the last 24h</small>
 
-      {% if history | length == 0 %}
-
-      **No transcriptions received yet.**
-
-      {% else %}
-
-      {% for entry in history[-5:] | reverse %}
-
-      ---
-
-      **{{ as_timestamp(entry.timestamp) | timestamp_custom('%H:%M:%S %m/%d/%y')
-      | default('Unknown', true) }}** — {{ entry.frequency | default('Unknown',
-      true) }} MHz
-
-      {{ entry.text | default('No text', true) }}
-
-      {% if entry.audio_file | default(false, true) %}
-
-      {% if entry.audio_url | default('', true) is search('^/local/') %}
-
-      <audio controls src="{{ entry.audio_url }}" type="audio/wav"
-      preload="metadata">
-        Your browser does not support the audio element.
-      </audio>
-
-      {% else %}
-
-      `{{ entry.audio_file }}` (open via the Media browser)
-
-      {% endif %}
-
-      {% endif %}
-
-      {% endfor %}
-
-      {% endif %}
+  <section>
+  {%- for e in ns.recent %}
+  <p><small>{{ as_timestamp(e.timestamp) | timestamp_custom('%H:%M:%S') }}</small><br>{{ e.text | default('(no text)', true) }}</p>
+  {%- if e.audio_url | default('', true) is search('^/local/') %}
+  <audio controls preload="none" src="{{ e.audio_url }}"></audio>
+  {%- endif %}
+  {%- else %}
+  <p>No transcriptions in the last 24 hours.</p>
+  {%- endfor %}
+  </section>
+card_mod:
+  style:
+    ha-markdown$: |
+      ha-icon { --mdc-icon-size: 20px; color: var(--primary-color); }
+      small { color: var(--secondary-text-color); }
+      section {
+        max-height: 420px;
+        overflow-y: auto;
+        scrollbar-width: thin;
+        margin-top: 8px;
+      }
+      section p {
+        margin: 0;
+        padding-top: 10px;
+        border-top: 1px solid var(--divider-color);
+      }
+      section p:first-child { border-top: none; padding-top: 0; }
+      audio { display: block; width: 100%; height: 32px; margin: 6px 0 10px; }
