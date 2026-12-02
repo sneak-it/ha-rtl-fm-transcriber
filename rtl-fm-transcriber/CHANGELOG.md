@@ -23,6 +23,21 @@
   louder too.
 - **The bandpass highpass is now 4th order** (two passes of `bandpass_low`), so
   the CTCSS tone under the voice no longer reaches Whisper or recordings.
+- **One multi-arch image** (`ghcr.io/sneak-it/rtl-fm-transcriber`) replaces the
+  per-architecture image names in `config.yaml`, following Home Assistant's
+  current app build tooling. The image now carries the `io.hass.*` app labels.
+- **1.5.0 is marked as a breaking version**, so installs older than 1.5.0 are no
+  longer updated across it automatically.
+- The MQTT broker is declared as wanted rather than needed. The add-on never
+  read broker details from the Supervisor, so the 1.5.0 note that it did was
+  wrong; any broker set in the options works, as before.
+
+### Fixed
+
+- Stopping the add-on while a transcription was pending waited up to 35 s
+  before stopping `rtl_fm`, past the Supervisor's 10 s stop timeout, so the
+  container could be killed with the dongle still claimed. The pipeline now
+  stops first, then pending transcriptions get the remaining time.
 
 ## 1.5.0
 

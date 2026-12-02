@@ -4,11 +4,23 @@ Configuration reference and usage for the RTL-FM Transcriber add-on.
 
 ## Requirements
 
-Home Assistant 2023.11 or newer, an RTL-SDR dongle, an MQTT broker (the Mosquitto
-add-on is detected automatically), and a Wyoming speech-to-text service such as
-the Whisper add-on. The version floor comes from the `homeassistant_config`
-folder mapping, which replaced the deprecated `config` mapping in Supervisor
-2023.11.
+Home Assistant 2023.11 or newer, an RTL-SDR dongle, an MQTT broker (the
+Mosquitto app or any other; set `mqtt_host` and its credentials), and a Wyoming
+speech-to-text service such as the Whisper app. The version floor comes from the
+`homeassistant_config` folder mapping, which replaced the deprecated `config`
+mapping in Supervisor 2023.11.
+
+## Permissions
+
+- **USB (`usb`)**: the dongle is opened through libusb, and its
+  `/dev/bus/usb` path changes whenever it is replugged, so access is granted to
+  USB devices rather than to one fixed path.
+- **udev (`udev`)**: the host's udev database is mounted read-only, so libusb
+  can identify the dongle.
+- **Media folder (read-write)**: recordings, when `audio_recording` is on.
+- **Home Assistant configuration folder (read-write)**: written only when
+  `audio_public_www` is on, into its `www/radio-audio/` folder. The Supervisor
+  has no narrower mapping for `www`.
 
 ## Configuration
 

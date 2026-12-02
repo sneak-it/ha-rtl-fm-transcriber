@@ -1,12 +1,15 @@
 name: Release
 
-# Publishes the per-architecture images the Supervisor pulls at install time.
-# The tag it pulls is the version in rtl-fm-transcriber/config.yaml, so the
-# release and that version must agree; the first job enforces it.
+# Publishes the images the Supervisor pulls at install time: one per
+# architecture, and the multi-arch manifest that config.yaml names. The tag it
+# pulls is the version in rtl-fm-transcriber/config.yaml, so the release and
+# that version must agree; the first job enforces it.
 #
-# The images must be publicly visible on GHCR or installs fail with an auth
-# error. GHCR packages start out private, so set each one to public once after
-# the first successful run (Profile -> Packages -> package -> settings).
+# Run this from the release branch before merging (see README, Releasing): the
+# Supervisor offers a version as soon as it reaches main.
+#
+# GHCR packages start out private, so set each new package to public once after
+# its first push (Profile -> Packages -> package -> settings), or installs fail.
 on:
   release:
     types: [published]
@@ -24,34 +27,49 @@ jobs:
     name: Check version and prepare matrix
     runs-on: ubuntu-latest
     outputs:
-      version: ${{ steps.check.outputs.version }}
+      version: ${{ steps.info.outputs.version }}
+      name: ${{ steps.info.outputs.name }}
+      description: ${{ steps.info.outputs.description }}
+      url: ${{ steps.info.outputs.url }}
+      architectures: ${{ steps.info.outputs.architectures }}
+      image-name: ${{ steps.info.outputs.image-name }}
+      registry-prefix: ${{ steps.info.outputs.registry-prefix }}
       matrix: ${{ steps.matrix.outputs.matrix }}
     steps:
       - uses: actions/checkout@v7
+      - name: Read config.yaml
+        id: info
+        run: |
+          config=rtl-fm-transcriber/config.yaml
+          image="$(yq '.image' "$config")"
+          {
+            echo "version=$(yq '.version' "$config")"
+            echo "name=$(yq '.name' "$config")"
+            echo "description=$(yq '.description' "$config")"
+            echo "url=$(yq '.url' "$config")"
+            echo "architectures=$(yq -o=json -I=0 '.arch' "$config")"
+            echo "image-name=${image##*/}"
+            echo "registry-prefix=${image%/*}"
+          } >> "$GITHUB_OUTPUT"
       - name: Release must match the add-on version
-        id: check
         env:
           REQUESTED: ${{ github.event.release.tag_name || inputs.version }}
+          VERSION: ${{ steps.info.outputs.version }}
         run: |
-          manifest="$(python3 -c "
-          import pathlib, re
-          text = pathlib.Path('rtl-fm-transcriber/config.yaml').read_text()
-          print(re.search(r'^version:\s*\"?([^\"\s]+)', text, re.M).group(1))
-          ")"
           requested="${REQUESTED#v}"
-          if [ "$requested" != "$manifest" ]; then
+          if [ "$requested" != "$VERSION" ]; then
             echo "::error::Release '$requested' does not match config.yaml version" \
-                 "'$manifest'. The Supervisor pulls the config.yaml version, so" \
+                 "'$VERSION'. The Supervisor pulls the config.yaml version, so" \
                  "publishing this would leave users unable to install or update."
             exit 1
           fi
-          echo "version=$manifest" >> "$GITHUB_OUTPUT"
       - name: Build matrix
         id: matrix
-        uses: home-assistant/builder/actions/prepare-multi-arch-matrix@2026.06.0
+        uses: home-assistant/builder/actions/prepare-multi-arch-matrix@2026.09.0
         with:
-          architectures: '["amd64", "aarch64"]'
-          image-name: rtl-fm-transcriber
+          architectures: ${{ steps.info.outputs.architectures }}
+          image-name: ${{ steps.info.outputs.image-name }}
+          registry-prefix: ${{ steps.info.outputs.registry-prefix }}
 
   publish:
     name: Publish ${{ matrix.arch }}
@@ -67,12 +85,8 @@ jobs:
       matrix: ${{ fromJSON(needs.init.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v7
-      - name: Resolve base image for ${{ matrix.arch }}
-        id: base
-        run: |
-          echo "image=$(jq -er '.build_from["${{ matrix.arch }}"]' rtl-fm-transcriber/build.json)" >> "$GITHUB_OUTPUT"
       - name: Build and push ${{ matrix.arch }}
-        uses: home-assistant/builder/actions/build-image@2026.06.0
+        uses: home-assistant/builder/actions/build-image@2026.09.0
         with:
           arch: ${{ matrix.arch }}
           context: ./rtl-fm-transcriber
@@ -81,10 +95,37 @@ jobs:
             ${{ needs.init.outputs.version }}
             latest
           version: ${{ needs.init.outputs.version }}
+          # The action does not infer these; without them the image keeps the
+          # base image's io.hass.type=base.
+          labels: |
+            io.hass.type=app
+            io.hass.name=${{ needs.init.outputs.name }}
+            io.hass.description=${{ needs.init.outputs.description }}
+            io.hass.url=${{ needs.init.outputs.url }}
           push: "true"
+          # Never overwrite a published version, so re-running a release is safe.
+          skip-existing: ${{ needs.init.outputs.version }}
           # Signing covers Home Assistant's own image chain; the Supervisor does
           # not verify signatures on third-party add-on images.
           cosign: "false"
           container-registry-password: ${{ secrets.GITHUB_TOKEN }}
-          build-args: |
-            BUILD_FROM=${{ steps.base.outputs.image }}
+
+  manifest:
+    name: Publish multi-arch manifest
+    needs: [init, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+    steps:
+      - name: Publish multi-arch manifest
+        uses: home-assistant/builder/actions/publish-multi-arch-manifest@2026.09.0
+        with:
+          architectures: ${{ needs.init.outputs.architectures }}
+          image-name: ${{ needs.init.outputs.image-name }}
+          registry-prefix: ${{ needs.init.outputs.registry-prefix }}
+          image-tags: |
+            ${{ needs.init.outputs.version }}
+            latest
+          skip-existing: ${{ needs.init.outputs.version }}
+          cosign: "false"
+          container-registry-password: ${{ secrets.GITHUB_TOKEN }}

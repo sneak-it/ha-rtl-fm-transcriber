@@ -42,12 +42,17 @@ pytest -q
 ## Releasing
 
 The Supervisor pulls the image tag matching `version` in
-`rtl-fm-transcriber/config.yaml`, so a version bump is only usable once its
-images exist:
+`rtl-fm-transcriber/config.yaml`, and offers that version as soon as it reaches
+`main`, so the images must be published before merging:
 
-1. Bump `version` in `rtl-fm-transcriber/config.yaml` and update the changelog
-2. Merge to `main`
-3. Publish a GitHub release whose tag is that same version
+1. On the release branch, bump `version` in `rtl-fm-transcriber/config.yaml` and
+   update the changelog
+2. Run the Release workflow on that branch (Actions, Release, Run workflow) with
+   the same version
+3. The first time an image name is pushed, set its GHCR package to public
+4. Merge to `main` once CI's "Image for this version is public" check passes
+5. Publish a GitHub release with that version as its tag; the workflow skips
+   images that already exist
 
-The release workflow refuses to run if the tag and the manifest version differ,
-since publishing a mismatch would leave users unable to install or update.
+The release workflow refuses to run if the version given and the manifest
+version differ, and never overwrites a published version.

@@ -3,20 +3,22 @@ version: "1.6.0"
 slug: rtl-fm-transcriber
 description: "Captures FM radio via RTL-SDR, transcribes with Whisper, publishes to MQTT"
 url: "https://github.com/sneak-it/ha-rtl-fm-transcriber"
-image: "ghcr.io/sneak-it/{arch}-rtl-fm-transcriber"
+# Multi-arch manifest; the Supervisor pulls the tag matching `version`.
+image: "ghcr.io/sneak-it/rtl-fm-transcriber"
 init: false
 arch:
   - amd64
   - aarch64
-startup: application
-boot: auto
-# Start after the broker, and take its credentials from the Supervisor.
+# Releases that changed or removed options; users on older versions update by hand.
+breaking_versions:
+  - "1.5.0"
+# Talks to a broker, often the Mosquitto app; broker details come from the options.
 services:
-  - mqtt:need
+  - mqtt:want
+# The dongle is opened through libusb, whose /dev/bus/usb path changes on replug,
+# so all USB devices are allowed rather than one fixed path.
 usb: true
 udev: true
-devices:
-  - /dev/bus/usb
 map:
   - media:rw
   # Home Assistant's config directory, mounted at /homeassistant. Only used for

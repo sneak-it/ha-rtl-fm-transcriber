@@ -12,8 +12,8 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          # Matches the Python in the Alpine 3.24 base images the add-on ships on
-          # (see build.json). Bump both together.
+          # Matches the Python in the Alpine 3.24 base image the add-on ships on
+          # (see the Dockerfile). Bump both together.
           python-version: "3.14"
       - name: Install dependencies
         run: |
@@ -23,8 +23,8 @@ jobs:
       - name: Tests
         run: pytest -q
 
-  # Checks that the image builds for each architecture, with BUILD_FROM taken
-  # from build.json. Publishing happens in release.yml.
+  # Checks that the image builds for each architecture. Publishing happens in
+  # release.yml.
   build:
     name: Build ${{ matrix.arch }}
     runs-on: ubuntu-latest
@@ -43,15 +43,27 @@ jobs:
         uses: docker/setup-qemu-action@v4
       - name: Set up Buildx
         uses: docker/setup-buildx-action@v4
-      - name: Resolve base image for ${{ matrix.arch }}
-        id: base
-        run: |
-          echo "image=$(jq -er '.build_from["${{ matrix.arch }}"]' rtl-fm-transcriber/build.json)" >> "$GITHUB_OUTPUT"
       - name: Build ${{ matrix.arch }} add-on image
         uses: docker/build-push-action@v7
         with:
           context: ./rtl-fm-transcriber
           platforms: ${{ matrix.platform }}
           push: false
-          build-args: |
-            BUILD_FROM=${{ steps.base.outputs.image }}
+
+  # The Supervisor offers config.yaml's version as soon as it reaches main, so
+  # its image must already be public: run the release from the branch first.
+  image-published:
+    name: Image for this version is public
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check the registry
+        run: |
+          config=rtl-fm-transcriber/config.yaml
+          ref="$(yq '.image' "$config"):$(yq '.version' "$config")"
+          if ! docker buildx imagetools inspect "$ref" > /dev/null; then
+            echo "::error::$ref is not published, or not public. Run the Release" \
+                 "workflow on this branch before merging (README, Releasing)."
+            exit 1
+          fi

@@ -84,10 +84,6 @@ async def capture_loop(config, mqtt_client):
                 logger.exception("Capture loop error")
             finally:
                 ran_for = time.monotonic() - started
-            logger.error(
-                f"Pipeline status - RTL_FM: {_proc_status(rtl_proc)}, "
-                f"SOX: {_proc_status(sox_proc)}"
-            )
             await cleanup_pipeline(rtl_proc, sox_proc)
 
         # Only a pipeline that ran counts as healthy: with a missing or claimed
@@ -225,6 +221,16 @@ async def _run_pipeline(rtl_proc, sox_proc, config, mqtt_client, warmup_bytes):
         stderr_task.cancel()
         with contextlib.suppress(asyncio.CancelledError, OSError):
             await stderr_task
+
+        # Logged before cleanup terminates both, so it shows which one died.
+        if not asyncio.current_task().cancelling():
+            logger.error(
+                f"Pipeline status - RTL_FM: {_proc_status(rtl_proc)}, "
+                f"SOX: {_proc_status(sox_proc)}"
+            )
+        # Release the dongle first: the wait below can outlast the Supervisor's
+        # stop timeout, and a SIGKILL would leave the dongle claimed.
+        await cleanup_pipeline(rtl_proc, sox_proc)
 
         # Let in-flight transcriptions finish rather than orphaning them.
         if finalizers:

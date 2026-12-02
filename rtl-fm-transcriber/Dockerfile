@@ -1,12 +1,7 @@
-# check=skip=InvalidDefaultArgInFrom
-
-# BUILD_FROM is required and deliberately has no default: the Supervisor passes
-# the base image for the machine's architecture, from build.json. A default would
-# have to name one architecture and would silently build the wrong base if the
-# arg were ever missing, so failing loudly is better. The directive above must
-# stay on the first line to take effect.
-ARG BUILD_FROM
-FROM $BUILD_FROM
+# Multi-arch base: Docker picks the architecture being built. Bump the Python
+# version in .github/workflows/ci.yml along with the Alpine version here.
+ARG BUILD_FROM=ghcr.io/home-assistant/base:3.24
+FROM ${BUILD_FROM}
 
 # Install RTL-SDR, audio tools, Python, and timezone data
 RUN apk add --no-cache \
