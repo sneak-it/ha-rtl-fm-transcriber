@@ -21,4 +21,10 @@ COPY run.sh /run.sh
 
 RUN chmod a+x /run.sh
 
+LABEL \
+    org.opencontainers.image.title="RTL-FM Transcriber" \
+    org.opencontainers.image.description="Captures FM radio via RTL-SDR, transcribes with Whisper, publishes to MQTT" \
+    org.opencontainers.image.source="https://github.com/sneak-it/ha-rtl-fm-transcriber" \
+    org.opencontainers.image.licenses="AGPL-3.0"
+
 CMD [ "/run.sh" ]

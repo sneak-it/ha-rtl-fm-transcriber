@@ -5,7 +5,20 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
+  # Home Assistant's app linter, as used by the official example repository.
+  app-lint:
+    name: App lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: frenck/action-addon-linter@v2.21
+        with:
+          path: ./rtl-fm-transcriber
+
   lint-and-test:
     runs-on: ubuntu-latest
     steps:
