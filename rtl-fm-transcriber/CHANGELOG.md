@@ -2,6 +2,16 @@
 
 ## 1.6.0
 
+### Breaking
+
+- **`audio_public_www` is removed.** It wrote recordings to Home Assistant's
+  `www` folder, which is served at `/local/` with no authentication. Recordings
+  now always go to `/media`, and the add-on no longer maps the Home Assistant
+  configuration folder, which holds `secrets.yaml`. Files it already wrote stay
+  public until deleted: remove `/config/www/radio-audio`. For inline playback,
+  install the [Radio Transcription Card](https://github.com/sneak-it/ha-radio-transcription-card)
+  from the Marketplace; it plays signed links.
+
 ### Added
 
 - **`noise_squelch`, off by default.** When `squelch` opens on an idle channel,
@@ -26,8 +36,8 @@
 - **One multi-arch image** (`ghcr.io/sneak-it/rtl-fm-transcriber`) replaces the
   per-architecture image names in `config.yaml`, following Home Assistant's
   current app build tooling. The image now carries the `io.hass.*` app labels.
-- **1.5.0 is marked as a breaking version**, so installs older than 1.5.0 are no
-  longer updated across it automatically.
+- **1.5.0 and 1.6.0 are marked as breaking versions**, so installs are not
+  updated across them automatically.
 - The MQTT broker is declared as wanted rather than needed. The add-on never
   read broker details from the Supervisor, so the 1.5.0 note that it did was
   wrong; any broker set in the options works, as before.

@@ -12,6 +12,7 @@ arch:
 # Releases that changed or removed options; users on older versions update by hand.
 breaking_versions:
   - "1.5.0"
+  - "1.6.0"
 # Talks to a broker, often the Mosquitto app; broker details come from the options.
 services:
   - mqtt:want
@@ -21,10 +22,6 @@ usb: true
 udev: true
 map:
   - media:rw
-  # Home Assistant's config directory, mounted at /homeassistant. Only used for
-  # the audio_public_www option, which writes into its www folder. The legacy
-  # "config" map was deprecated in Supervisor 2023.11, hence the version pin.
-  - homeassistant_config:rw
 homeassistant: "2023.11.0"
 options:
   frequency: 155.1075
@@ -56,7 +53,6 @@ options:
   wyoming_reconnect_delay: 1.0
   # Audio recording settings
   audio_recording: false
-  audio_public_www: false
   audio_retention_days: 7
   audio_max_files: 0
 schema:
@@ -86,6 +82,5 @@ schema:
   wyoming_reconnect_max_attempts: int(1,10)
   wyoming_reconnect_delay: float(0.5,10.0)
   audio_recording: bool
-  audio_public_www: bool
   audio_retention_days: int(1,365)
   audio_max_files: int(0,10000)

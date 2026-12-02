@@ -61,7 +61,6 @@ def load_config():
         "wyoming_reconnect_delay": 1.0,
         # Audio recording options
         "audio_recording": False,
-        "audio_public_www": False,
         "audio_retention_days": 7,
         "audio_max_files": 0,
     }
@@ -152,11 +151,3 @@ def validate_config(config: dict) -> None:
             "is calibrated through the bandpass filter."
         )
         config["noise_squelch"] = 0
-
-    if config.get("audio_public_www", False):
-        logger.warning(
-            "[Config] audio_public_www is on: recordings go to the Home Assistant "
-            "www folder and "
-            "are served at /local/ with no authentication. Anyone who can reach "
-            "Home Assistant can download them."
-        )

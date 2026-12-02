@@ -11,7 +11,7 @@ from .config import CAPTURE_RATE, parse_wyoming_url
 from .filters import is_hallucination
 from .mqtt import safe_publish
 from .pipeline import cleanup_pipeline, read_stderr_pipeline, start_pipeline
-from .recording import audio_dir, audio_url, cleanup_old_recordings, save_audio_recording
+from .recording import audio_url, cleanup_old_recordings, save_audio_recording
 from .timeutil import local_time
 from .transmission import (
     ACTIVE_STATES,
@@ -411,10 +411,8 @@ async def _publish_transcript(
     stamp = local_time(started, config.get("timezone") or "UTC")
 
     if config.get("audio_recording", False) and audio:
-        save_dir = audio_dir(config)
         audio_file_path = await asyncio.to_thread(
-            save_audio_recording,
-            audio, str(config["frequency"]), stamp, save_dir,
+            save_audio_recording, audio, str(config["frequency"]), stamp
         )
         if audio_file_path:
             audio_file_name = os.path.basename(audio_file_path)
@@ -422,7 +420,6 @@ async def _publish_transcript(
                 cleanup_old_recordings,
                 config.get("audio_retention_days", 7),
                 config.get("audio_max_files", 0),
-                save_dir,
             )
 
     message = {
@@ -432,7 +429,7 @@ async def _publish_transcript(
     }
     if audio_file_name:
         message["audio_file"] = f"radio-audio/{audio_file_name}"
-        message["audio_url"] = audio_url(config, audio_file_name)
+        message["audio_url"] = audio_url(audio_file_name)
 
     safe_publish(
         mqtt_client, config["mqtt_topic"], json.dumps(message),
