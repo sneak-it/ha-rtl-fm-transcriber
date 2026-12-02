@@ -153,3 +153,13 @@ def test_public_www_logs_a_warning(caplog):
     with caplog.at_level("WARNING"):
         validate_config(load_config() | {"audio_public_www": True})
     assert "no authentication" in caplog.text
+
+
+def test_noise_squelch_needs_the_bandpass_filter():
+    """Its idle reference is measured through the filter; without it voice reads as idle."""
+    config = load_config() | {"noise_squelch": 5, "bandpass_filter": False}
+    validate_config(config)
+    assert config["noise_squelch"] == 0
+    config = load_config() | {"noise_squelch": 5}
+    validate_config(config)
+    assert config["noise_squelch"] == 5

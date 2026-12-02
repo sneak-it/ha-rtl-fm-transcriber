@@ -16,6 +16,7 @@ folder mapping, which replaced the deprecated `config` mapping in Supervisor
 |--------|-------------|---------|
 | `frequency` | FM frequency in MHz (e.g. 155.1075) | 155.1075 |
 | `squelch` | Carrier detection threshold (1-200, higher = more selective). This is the sensitivity knob for transmission detection. | 50 |
+| `noise_squelch` | dB of quieting below idle-channel hiss that audio needs to count as a transmission (0-30, 0 = off). Try 5 if recordings fill with static; see below. | 0 |
 | `whisper_url` | Wyoming server URL (e.g. `tcp://host:10300`) | tcp://homeassistant.local:10300 |
 | `mqtt_host` | MQTT broker hostname | core-mosquitto |
 | `mqtt_port` | MQTT broker port | 1883 |
@@ -79,6 +80,27 @@ real audio. A chunk counts as voice when it carries real audio rather than
 zeros, which means `squelch` is the sensitivity knob: raise it to ignore weak
 signals and noise, lower it to catch weaker transmissions.
 
+`squelch` measures signal power, so the level that shuts out an idle channel
+moves with `gain` and the antenna. When it is set too low it opens on noise,
+and an idle FM channel demodulates to loud hiss. `noise_squelch` catches that,
+the way a scanner's noise squelch does: a carrier quiets the hiss above the
+voice band, so audio only counts as a transmission when that hiss is at least
+`noise_squelch` dB below the idle level.
+
+It is off (0) by default, so detection is unchanged unless you turn it on. If
+recordings fill with static or keep hitting `max_transmission_duration`, set it
+to 5: on a real channel idle hiss stayed within 4 dB of the idle level and calls
+sat 6 to 20 dB below it. Lower it if weak transmissions come out cut up.
+
+- The idle level comes from the FM demodulator, not the dongle, so `gain` and
+  the RTL-SDR model do not move it. In simulation it blocked all idle static
+  whenever `squelch` was 30 or higher; below that, on a very quiet dongle, some
+  static can still get through, as it would with `noise_squelch` off.
+- It is measured through the bandpass filter, so it is switched off (with a log
+  warning) while `bandpass_filter` is off. Moving `bandpass_high` between 2500
+  and 3400 shifts it by up to 3 dB; after other changes to `bandpass_low` or
+  `bandpass_high`, check that calls still come through whole.
+
 `rtl_fm` decides the squelch once per block of about 130 ms, so that is the
 resolution of every timing option below.
 
@@ -99,6 +121,7 @@ split into consecutive transmissions rather than being truncated.
 **Recommended settings:**
 ```yaml
 squelch: 50
+noise_squelch: 0  # 5 if recordings fill with static
 silence_timeout: 2.0
 vad_warmup_ms: 150
 min_transmission_duration: 0.3
@@ -107,10 +130,10 @@ max_transmission_duration: 120.0
 
 With these settings:
 - Squelch 50 is a starting point. The level that gates out noise depends on
-  gain and antenna: if every recording runs to `max_transmission_duration` with
-  static around the speech, the squelch is opening on noise, so raise `squelch`
-  (or lower `gain`) until idle air logs no "Transmission started". If
-  transmissions are missed, it is too high
+  gain and antenna. If recordings run to `max_transmission_duration` with
+  static around the speech, the squelch is opening on noise: set
+  `noise_squelch` to 5, or raise `squelch`. If transmissions are missed,
+  `squelch` is too high
 - 150ms warmup buffer is captured before the Wyoming session opens, so the start
   of the transmission is not lost
 - 2.0s of silence ends a transmission

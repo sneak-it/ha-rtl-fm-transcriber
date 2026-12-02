@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.6.0
+
+### Added
+
+- **`noise_squelch`, off by default.** When `squelch` opens on an idle channel,
+  its hiss counts as voice, so recordings run to `max_transmission_duration` as
+  static with the call buried inside, and a call arriving late is cut off by
+  the cap. With `noise_squelch` set (5 is the suggested start), audio also has
+  to be quieter than idle-channel hiss above the voice band, the way a
+  scanner's noise squelch works. On two recordings from a live channel this
+  removed 75 and 104 seconds of static, and Whisper recovered a town, address
+  and age it had dropped. It is switched off while `bandpass_filter` is off,
+  since its reference level is measured through that filter.
+- A warning when a transmission hits `max_transmission_duration`.
+
+### Changed
+
+- **Audio is 9 dB louder**, with a limiter instead of clipping. Voice
+  demodulated near -30 dBFS, below the level Whisper expects; at the new level
+  it transcribed addresses and unit names it had garbled. Recordings play
+  louder too.
+- **The bandpass highpass is now 4th order** (two passes of `bandpass_low`), so
+  the CTCSS tone under the voice no longer reaches Whisper or recordings.
+
 ## 1.5.0
 
 Production-readiness release. Behaviour changes, so read the breaking notes

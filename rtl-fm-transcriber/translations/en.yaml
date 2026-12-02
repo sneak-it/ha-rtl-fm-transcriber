@@ -6,6 +6,11 @@ configuration:
     name: Squelch
     description: 'Carrier detection threshold (1-200). This is the sensitivity knob: raise it to ignore
       noise, lower it to catch weaker transmissions.'
+  noise_squelch:
+    name: Noise squelch (dB)
+    description: How much quieter than idle-channel hiss audio must be to count as a transmission
+      (0-30, 0 = off). Stops static being recorded when the squelch opens on noise; try 5 if
+      recordings fill with static. Lower it if weak transmissions are cut up.
   whisper_url:
     name: Wyoming server
     description: Address of the Wyoming (faster-whisper) server, e.g. 10.0.0.5:10300.

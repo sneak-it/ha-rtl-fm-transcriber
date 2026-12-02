@@ -7,7 +7,6 @@ import logging
 import os
 import time
 
-from .audio import compute_rms
 from .config import CAPTURE_RATE, parse_wyoming_url
 from .filters import is_hallucination
 from .mqtt import safe_publish
@@ -56,6 +55,7 @@ async def capture_loop(config, mqtt_client):
     logger.info("Starting persistent capture with streaming transcription")
     logger.info(f"  Frequency: {config['frequency']} MHz")
     logger.info(f"  Squelch: {config.get('squelch', 50)}")
+    logger.info(f"  Noise squelch: {config.get('noise_squelch', 0)} dB")
     logger.info(f"  Silence timeout: {config.get('silence_timeout', 2.0)}s")
     logger.info(f"  Min transmission: {config.get('min_transmission_duration', 0.3)}s")
     logger.info(f"  Max transmission: {config.get('max_transmission_duration', 120.0)}s")
@@ -166,7 +166,7 @@ async def _run_pipeline(rtl_proc, sox_proc, config, mqtt_client, warmup_bytes):
                 return
 
             now = last_data = time.time()
-            voice = is_voice(compute_rms(chunk))
+            voice = is_voice(chunk, config.get("noise_squelch", 0))
             action = transmission.next_action(voice, now, incoming=len(chunk))
             if voice:
                 transmission.voiced_bytes += len(chunk)
@@ -323,8 +323,9 @@ async def _finish(
         reason = f"max duration ({transmission.max_duration}s)"
         logger.warning(
             f"[VAD] Squelch stayed open for {transmission.max_duration}s. If this "
-            f"repeats, it is opening on noise: raise squelch (now "
-            f"{config.get('squelch', 50)}) or lower gain."
+            f"repeats, it is opening on noise: raise noise_squelch (now "
+            f"{config.get('noise_squelch', 0)}; start at 5) or squelch (now "
+            f"{config.get('squelch', 50)})."
         )
     else:
         reason = f"silence timeout ({transmission.silence_timeout}s)"

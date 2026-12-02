@@ -34,6 +34,7 @@ def load_config():
     return {
         "frequency": 155.1075,
         "squelch": 50,
+        "noise_squelch": 0,
         "whisper_url": "tcp://homeassistant.local:10300",
         "mqtt_host": "core-mosquitto",
         "mqtt_port": 1883,
@@ -92,6 +93,8 @@ def parse_wyoming_url(url: str) -> tuple[str, int]:
 def validate_config(config: dict) -> None:
     """Check option values at startup, failing with actionable messages.
 
+    Turns off noise_squelch in place when bandpass_filter is off.
+
     Raises:
         ConfigError: on the first invalid value found.
     """
@@ -140,6 +143,15 @@ def validate_config(config: dict) -> None:
             f"min_transmission_duration ({min_dur}) must be below "
             f"max_transmission_duration ({max_dur})"
         )
+
+    # The idle-hiss reference in vad.py is measured through the bandpass filter;
+    # without it idle hiss reads 12 dB louder and real voice would be rejected.
+    if config.get("noise_squelch", 0) and not config.get("bandpass_filter", True):
+        logger.warning(
+            "[Config] noise_squelch is off because bandpass_filter is off; it "
+            "is calibrated through the bandpass filter."
+        )
+        config["noise_squelch"] = 0
 
     if config.get("audio_public_www", False):
         logger.warning(
