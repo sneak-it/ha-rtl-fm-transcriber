@@ -1,33 +1,3 @@
-template:
-  - triggers:
-      - platform: mqtt
-        topic: "radio/transcription"
-    sensor:
-      - name: "Radio Transcription History"
-        unique_id: rtl_fm_transcription_history
-        state: >-
-          {{ 'Active' if (trigger.payload_json.text | default('') | trim) | length > 3 else 'Idle' }}
-        attributes:
-          # Last 48h of messages, capped at 500. Pruning only runs on a new message,
-          # so the card filters to 24h again.
-          history: >-
-            {% set cutoff = as_timestamp(now()) - 172800 %}
-            {% set ns = namespace(kept=[]) %}
-            {% for e in state_attr('sensor.radio_transcription_history', 'history') | default([], true) if as_timestamp(e.timestamp, 0) > cutoff %}
-              {% set ns.kept = ns.kept + [e] %}
-            {% endfor %}
-            {{ (ns.kept + [trigger.payload_json | default({})])[-500:] | tojson }}
-          last_transcription: "{{ trigger.payload_json.text | default('') }}"
-          last_frequency: "{{ trigger.payload_json.frequency | default('') }}"
-          last_timestamp: "{{ trigger.payload_json.timestamp | default('') }}"
-
-# 24h of history exceeds the recorder's 16 KB attribute limit. Restart restore
-# doesn't use the recorder. Merge into your existing recorder: block if you have one.
-recorder:
-  exclude:
-    entities:
-      - sensor.radio_transcription_history
-
 # ----------------------------------------------------------
 # Optional Automation: Transcription Notifications
 # ----------------------------------------------------------
@@ -36,6 +6,7 @@ recorder:
 #
 # Replace 'notify.mobile_app_your_phone' with your actual
 # notification device ID (find it in: Settings > Devices & Services > Mobile App)
+# The trigger topic must match the add-on's mqtt_topic option.
 #
 # automation:
 #   - alias: "RTL-FM Transcription Notification"

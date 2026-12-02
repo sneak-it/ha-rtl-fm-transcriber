@@ -182,19 +182,9 @@ Published to `radio/transcription`:
 
 `timestamp` is when the transmission began, in the configured timezone.
 
-## Home Assistant Sensor
-
-Add to `configuration.yaml`:
-```yaml
-mqtt:
-  sensor:
-    - name: "Radio Transcription"
-      state_topic: "radio/transcription"
-      value_template: "{{ value_json.text[:255] }}"
-      json_attributes_topic: "radio/transcription"
-```
-
 ## Example Automation
+
+The trigger `topic` must match the add-on's `mqtt_topic` option.
 
 ```yaml
 automation:

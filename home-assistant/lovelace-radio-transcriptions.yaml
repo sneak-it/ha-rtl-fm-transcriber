@@ -2,12 +2,18 @@
 # RTL-FM Transcription Stream - Lovelace Dashboard Card
 # ============================================================
 #
-# The last 24 hours of sensor.radio_transcription_history (see configuration.yaml),
+# Recent transmissions from the add-on's Radio Transcription sensor history,
 # newest first, with each recording playable inline through links Home Assistant
-# signs, so recordings stay behind its login.
+# signs, so recordings stay behind its login. The card's visual editor sets the
+# same options.
 #
 # Install the card from the Marketplace (Settings > Marketplace > Add from link):
 #   https://github.com/sneak-it/ha-radio-transcription-card
 
 type: custom:radio-transcriptions-card
-# entity: sensor.radio_transcription_history
+# The add-on's Radio Transcription sensor, on its "RTL-FM Scanner" device.
+entity: sensor.rtl_fm_scanner_155_1075mhz_radio_transcription
+# title: Radio transcriptions
+# hours_to_show: 24
+# max_transmissions: 50 # no maximum when unset
+# show_frequency: true
