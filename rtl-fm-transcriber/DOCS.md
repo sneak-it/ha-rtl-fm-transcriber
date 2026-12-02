@@ -182,9 +182,27 @@ Published to `radio/transcription`:
 
 `timestamp` is when the transmission began, in the configured timezone.
 
-## Example Automation
+## Example Automations
 
-The trigger `topic` must match the add-on's `mqtt_topic` option.
+The trigger `topic` must match the add-on's `mqtt_topic` option. Replace
+`notify.mobile_app_your_phone` with your phone's notify service.
+
+Notify on every transcription:
+
+```yaml
+automation:
+  - alias: "Radio Transcription Notification"
+    trigger:
+      - platform: mqtt
+        topic: radio/transcription
+    action:
+      - service: notify.mobile_app_your_phone
+        data:
+          title: "Radio Transcription"
+          message: "{{ trigger.payload_json.text }}"
+```
+
+Notify only when a keyword is heard:
 
 ```yaml
 automation:
@@ -196,7 +214,7 @@ automation:
       - condition: template
         value_template: "{{ 'fire' in trigger.payload_json.text|lower }}"
     action:
-      - service: notify.mobile_app
+      - service: notify.mobile_app_your_phone
         data:
           title: "🚒 Radio Alert"
           message: "{{ trigger.payload_json.text }}"
