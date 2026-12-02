@@ -219,3 +219,12 @@ automation:
           title: "🚒 Radio Alert"
           message: "{{ trigger.payload_json.text }}"
 ```
+
+## Support
+
+Report bugs and ask questions in
+[GitHub issues](https://github.com/sneak-it/ha-rtl-fm-transcriber/issues).
+
+## License
+
+[AGPL-3.0](https://github.com/sneak-it/ha-rtl-fm-transcriber/blob/main/LICENSE)
