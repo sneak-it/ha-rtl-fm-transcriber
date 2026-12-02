@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.6.0
+## 2.0.0
 
 ### Breaking
 
@@ -36,7 +36,7 @@
 - **One multi-arch image** (`ghcr.io/sneak-it/rtl-fm-transcriber`) replaces the
   per-architecture image names in `config.yaml`, following Home Assistant's
   current app build tooling. The image now carries the `io.hass.*` app labels.
-- **1.5.0 and 1.6.0 are marked as breaking versions**, so installs are not
+- **1.5.0 and 2.0.0 are marked as breaking versions**, so installs are not
   updated across them automatically.
 - The MQTT broker is declared as wanted rather than needed. The add-on never
   read broker details from the Supervisor, so the 1.5.0 note that it did was
