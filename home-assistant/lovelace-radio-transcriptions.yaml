@@ -13,7 +13,7 @@
 type: custom:radio-transcriptions-card
 # The add-on's Radio Transcription sensor, on its "RTL-FM Scanner" device.
 entity: sensor.rtl_fm_scanner_155_1075mhz_radio_transcription
-# title: Radio transcriptions
+# title: Radio Transcriptions # no title when unset
 # hours_to_show: 24
 # max_transmissions: 50 # no maximum when unset
 # show_frequency: true
