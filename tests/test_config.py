@@ -1,6 +1,5 @@
 """Option loading, validation, and the config.yaml/code contract."""
 
-import json
 import pathlib
 
 import pytest
@@ -13,7 +12,7 @@ from rtl_fm_transcriber.config import (
     parse_wyoming_url,
     validate_config,
 )
-from rtl_fm_transcriber.recording import MEDIA_DIR, WWW_DIR, audio_dir, audio_url
+from rtl_fm_transcriber.recording import audio_url
 
 ADDON = pathlib.Path(__file__).resolve().parent.parent / "rtl-fm-transcriber"
 MANIFEST = yaml.safe_load((ADDON / "config.yaml").read_text())
@@ -58,14 +57,9 @@ def test_every_option_has_a_schema_entry():
     assert set(MANIFEST["options"]) == set(MANIFEST["schema"])
 
 
-def test_declared_arches_have_a_base_image():
-    """Every arch in config.yaml needs a build.json entry, and vice versa.
-
-    An arch declared without a base image fails at build time on the user's
-    machine, not here.
-    """
-    build = json.loads((ADDON / "build.json").read_text())
-    assert set(MANIFEST["arch"]) == set(build["build_from"])
+def test_only_supported_arches_are_declared():
+    """The base image and Home Assistant itself ship only these two."""
+    assert set(MANIFEST["arch"]) == {"amd64", "aarch64"}
 
 
 def test_password_uses_the_password_schema_type():
@@ -113,43 +107,28 @@ def test_validate_accepts_gain_forms(gain):
     validate_config(load_config() | {"gain": gain})
 
 
-def test_recordings_default_to_the_authenticated_media_dir():
-    """Home Assistant's www folder is served at /local/ with no authentication."""
-    config = load_config()
-    assert config["audio_public_www"] is False
-    assert audio_dir(config) == MEDIA_DIR
-    assert audio_dir(config).startswith("/media/")
+def test_config_folder_is_not_mapped():
+    """Its www folder is served at /local/ with no authentication, and it holds secrets.yaml."""
+    assert MANIFEST["map"] == ["media:rw"]
 
 
-def test_default_audio_url_matches_the_media_dir():
+def test_audio_url_matches_the_media_dir():
     """The advertised URI must resolve to where the file actually is.
 
     Regression: files were written to /config/www while audio_url advertised
     media-source://media_source/local/..., which resolves to /media, so any
     automation using audio_url got "media not found".
     """
-    url = audio_url(load_config(), "x.wav")
+    url = audio_url("x.wav")
     assert url == "media-source://media_source/local/radio-audio/x.wav"
 
 
-def test_public_www_opt_in_changes_both_dir_and_url():
-    config = load_config() | {"audio_public_www": True}
-    assert audio_dir(config) == WWW_DIR
-    assert audio_url(config, "x.wav") == "/local/radio-audio/x.wav"
 
-
-def test_public_www_dir_matches_the_declared_config_mapping():
-    """WWW_DIR must sit under the mount the manifest actually asks for.
-
-    The deprecated "config" mapping mounted Home Assistant's config at /config;
-    homeassistant_config mounts it at /homeassistant. Writing under the wrong
-    root would silently produce files that /local/ does not serve.
-    """
-    assert "homeassistant_config:rw" in MANIFEST["map"]
-    assert WWW_DIR.startswith("/homeassistant/www/")
-
-
-def test_public_www_logs_a_warning(caplog):
-    with caplog.at_level("WARNING"):
-        validate_config(load_config() | {"audio_public_www": True})
-    assert "no authentication" in caplog.text
+def test_noise_squelch_needs_the_bandpass_filter():
+    """Its idle reference is measured through the filter; without it voice reads as idle."""
+    config = load_config() | {"noise_squelch": 5, "bandpass_filter": False}
+    validate_config(config)
+    assert config["noise_squelch"] == 0
+    config = load_config() | {"noise_squelch": 5}
+    validate_config(config)
+    assert config["noise_squelch"] == 5

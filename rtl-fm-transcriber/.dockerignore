@@ -4,3 +4,6 @@ __pycache__/
 .ruff_cache/
 CHANGELOG.md
 DOCS.md
+README.md
+icon.png
+logo.png

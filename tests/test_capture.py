@@ -46,6 +46,13 @@ class FakeProc:
     def __init__(self, script):
         self.stdout = ScriptedStream(script)
         self.stderr = FakeStderr()
+        self.returncode = None
+
+    def terminate(self):
+        self.returncode = -15
+
+    async def wait(self):
+        return self.returncode
 
 
 class FakeWyoming:
@@ -146,3 +153,19 @@ async def test_a_blip_is_discarded_untranscribed():
     )
     assert published == []
     assert not any(s.transcribed for s in FakeWyoming.sessions)
+
+
+async def test_pipeline_is_stopped_before_waiting_for_transcripts(monkeypatch):
+    """The wait can outlast the Supervisor's stop timeout, which would SIGKILL us with the dongle held."""
+    proc = FakeProc([VOICE] * 5 + [ZEROS] * 2 + [0.5])
+
+    async def stop_session(self, timeout=30.0):
+        while proc.returncode is None:  # noqa: ASYNC110 - waits on the fake process
+            await asyncio.sleep(0.01)
+        return "Engine 4 responding"
+
+    monkeypatch.setattr(FakeWyoming, "stop_session", stop_session)
+    monkeypatch.setattr(capture, "FINALIZER_DRAIN_TIMEOUT", 1.0)
+    mqtt = FakeMqtt()
+    await capture._run_pipeline(proc, proc, CONFIG, mqtt, 4800)
+    assert len(mqtt.published) == 1

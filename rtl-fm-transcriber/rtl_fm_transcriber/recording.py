@@ -12,23 +12,13 @@ logger = logging.getLogger(__name__)
 
 SUBDIR = "radio-audio"
 
-# Default. /media is served only through Home Assistant's authenticated
-# endpoints and is what the media-source:// URI in the MQTT payload resolves to.
+# Served only through Home Assistant's authenticated endpoints; the
+# media-source:// URI in the MQTT payload resolves here.
 MEDIA_DIR = f"/media/{SUBDIR}"
-# Opt-in, for inline <audio> playback in a dashboard card. Home Assistant serves
-# this folder at /local/ with NO authentication.
-WWW_DIR = f"/homeassistant/www/{SUBDIR}"
 
 
-def audio_dir(config) -> str:
-    """Directory recordings are written to, per the audio_public_www option."""
-    return WWW_DIR if config.get("audio_public_www", False) else MEDIA_DIR
-
-
-def audio_url(config, filename: str) -> str:
-    """URL for a saved recording, matching whichever directory it went to."""
-    if config.get("audio_public_www", False):
-        return f"/local/{SUBDIR}/{filename}"
+def audio_url(filename: str) -> str:
+    """media-source URI for a saved recording."""
     return f"media-source://media_source/local/{SUBDIR}/{filename}"
 
 

@@ -87,22 +87,18 @@ async def start_pipeline(config, frequency_hz, sample_rate, capture_rate):
     ]
 
     # Add bandpass filter for voice clarity (300-3000 Hz default)
-    # This removes low-frequency hum and high-frequency static
     if config.get("bandpass_filter", True):
-        bandpass_low = config.get("bandpass_low", 300)
-        bandpass_high = config.get("bandpass_high", 3000)
+        bandpass_low = str(config.get("bandpass_low", 300))
+        bandpass_high = str(config.get("bandpass_high", 3000))
+        # The highpass runs twice: one pass leaves the CTCSS tone (67-254 Hz)
+        # audible, and Whisper transcribes worse with it.
         sox_cmd.extend(
-            [
-                "highpass",
-                str(bandpass_low),  # Remove low-frequency noise
-                "lowpass",
-                str(bandpass_high),  # Remove high-frequency static
-                "gain",
-                # Headroom, not makeup gain: the IIR filters can overshoot on
-                # transients and this keeps the result from clipping.
-                "-3",
-            ]
+            ["highpass", bandpass_low, "highpass", bandpass_low, "lowpass", bandpass_high]
         )
+
+    # Narrowband voice demodulates near -30 dBFS, quieter than Whisper expects;
+    # -l limits peaks instead of clipping. vad.IDLE_HISS_DB is measured after this.
+    sox_cmd.extend(["gain", "-l", "6"])
 
     try:
         # Start rtl_fm first

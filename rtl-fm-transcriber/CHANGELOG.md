@@ -1,5 +1,54 @@
 # Changelog
 
+## 2.0.0
+
+### Breaking
+
+- **`audio_public_www` is removed.** It wrote recordings to Home Assistant's
+  `www` folder, which is served at `/local/` with no authentication. Recordings
+  now always go to `/media`, and the add-on no longer maps the Home Assistant
+  configuration folder, which holds `secrets.yaml`. Files it already wrote stay
+  public until deleted: remove `/config/www/radio-audio`. For inline playback,
+  install the [Radio Transcription Card](https://github.com/sneak-it/ha-radio-transcription-card)
+  from the Marketplace; it plays signed links.
+
+### Added
+
+- **`noise_squelch`, off by default.** When `squelch` opens on an idle channel,
+  its hiss counts as voice, so recordings run to `max_transmission_duration` as
+  static with the call buried inside, and a call arriving late is cut off by
+  the cap. With `noise_squelch` set (5 is the suggested start), audio also has
+  to be quieter than idle-channel hiss above the voice band, the way a
+  scanner's noise squelch works. On two recordings from a live channel this
+  removed 75 and 104 seconds of static, and Whisper recovered a town, address
+  and age it had dropped. It is switched off while `bandpass_filter` is off,
+  since its reference level is measured through that filter.
+- A warning when a transmission hits `max_transmission_duration`.
+
+### Changed
+
+- **Audio is 9 dB louder**, with a limiter instead of clipping. Voice
+  demodulated near -30 dBFS, below the level Whisper expects; at the new level
+  it transcribed addresses and unit names it had garbled. Recordings play
+  louder too.
+- **The bandpass highpass is now 4th order** (two passes of `bandpass_low`), so
+  the CTCSS tone under the voice no longer reaches Whisper or recordings.
+- **One multi-arch image** (`ghcr.io/sneak-it/rtl-fm-transcriber`) replaces the
+  per-architecture image names in `config.yaml`, following Home Assistant's
+  current app build tooling. The image now carries the `io.hass.*` app labels.
+- **1.5.0 and 2.0.0 are marked as breaking versions**, so installs are not
+  updated across them automatically.
+- The MQTT broker is declared as wanted rather than needed. The add-on never
+  read broker details from the Supervisor, so the 1.5.0 note that it did was
+  wrong; any broker set in the options works, as before.
+
+### Fixed
+
+- Stopping the add-on while a transcription was pending waited up to 35 s
+  before stopping `rtl_fm`, past the Supervisor's 10 s stop timeout, so the
+  container could be killed with the dongle still claimed. The pipeline now
+  stops first, then pending transcriptions get the remaining time.
+
 ## 1.5.0
 
 Production-readiness release. Behaviour changes, so read the breaking notes

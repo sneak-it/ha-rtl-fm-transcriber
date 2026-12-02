@@ -7,12 +7,11 @@ import logging
 import os
 import time
 
-from .audio import compute_rms
 from .config import CAPTURE_RATE, parse_wyoming_url
 from .filters import is_hallucination
 from .mqtt import safe_publish
 from .pipeline import cleanup_pipeline, read_stderr_pipeline, start_pipeline
-from .recording import audio_dir, audio_url, cleanup_old_recordings, save_audio_recording
+from .recording import audio_url, cleanup_old_recordings, save_audio_recording
 from .timeutil import local_time
 from .transmission import (
     ACTIVE_STATES,
@@ -56,6 +55,7 @@ async def capture_loop(config, mqtt_client):
     logger.info("Starting persistent capture with streaming transcription")
     logger.info(f"  Frequency: {config['frequency']} MHz")
     logger.info(f"  Squelch: {config.get('squelch', 50)}")
+    logger.info(f"  Noise squelch: {config.get('noise_squelch', 0)} dB")
     logger.info(f"  Silence timeout: {config.get('silence_timeout', 2.0)}s")
     logger.info(f"  Min transmission: {config.get('min_transmission_duration', 0.3)}s")
     logger.info(f"  Max transmission: {config.get('max_transmission_duration', 120.0)}s")
@@ -84,10 +84,6 @@ async def capture_loop(config, mqtt_client):
                 logger.exception("Capture loop error")
             finally:
                 ran_for = time.monotonic() - started
-            logger.error(
-                f"Pipeline status - RTL_FM: {_proc_status(rtl_proc)}, "
-                f"SOX: {_proc_status(sox_proc)}"
-            )
             await cleanup_pipeline(rtl_proc, sox_proc)
 
         # Only a pipeline that ran counts as healthy: with a missing or claimed
@@ -166,7 +162,7 @@ async def _run_pipeline(rtl_proc, sox_proc, config, mqtt_client, warmup_bytes):
                 return
 
             now = last_data = time.time()
-            voice = is_voice(compute_rms(chunk))
+            voice = is_voice(chunk, config.get("noise_squelch", 0))
             action = transmission.next_action(voice, now, incoming=len(chunk))
             if voice:
                 transmission.voiced_bytes += len(chunk)
@@ -225,6 +221,16 @@ async def _run_pipeline(rtl_proc, sox_proc, config, mqtt_client, warmup_bytes):
         stderr_task.cancel()
         with contextlib.suppress(asyncio.CancelledError, OSError):
             await stderr_task
+
+        # Logged before cleanup terminates both, so it shows which one died.
+        if not asyncio.current_task().cancelling():
+            logger.error(
+                f"Pipeline status - RTL_FM: {_proc_status(rtl_proc)}, "
+                f"SOX: {_proc_status(sox_proc)}"
+            )
+        # Release the dongle first: the wait below can outlast the Supervisor's
+        # stop timeout, and a SIGKILL would leave the dongle claimed.
+        await cleanup_pipeline(rtl_proc, sox_proc)
 
         # Let in-flight transcriptions finish rather than orphaning them.
         if finalizers:
@@ -321,6 +327,12 @@ async def _finish(
     transmission.end_time = time.time()
     if transmission.duration >= transmission.max_duration:
         reason = f"max duration ({transmission.max_duration}s)"
+        logger.warning(
+            f"[VAD] Squelch stayed open for {transmission.max_duration}s. If this "
+            f"repeats, it is opening on noise: raise noise_squelch (now "
+            f"{config.get('noise_squelch', 0)}; start at 5) or squelch (now "
+            f"{config.get('squelch', 50)})."
+        )
     else:
         reason = f"silence timeout ({transmission.silence_timeout}s)"
     # Voiced audio, not wall-clock: the latter includes the silence timeout.
@@ -399,10 +411,8 @@ async def _publish_transcript(
     stamp = local_time(started, config.get("timezone") or "UTC")
 
     if config.get("audio_recording", False) and audio:
-        save_dir = audio_dir(config)
         audio_file_path = await asyncio.to_thread(
-            save_audio_recording,
-            audio, str(config["frequency"]), stamp, save_dir,
+            save_audio_recording, audio, str(config["frequency"]), stamp
         )
         if audio_file_path:
             audio_file_name = os.path.basename(audio_file_path)
@@ -410,7 +420,6 @@ async def _publish_transcript(
                 cleanup_old_recordings,
                 config.get("audio_retention_days", 7),
                 config.get("audio_max_files", 0),
-                save_dir,
             )
 
     message = {
@@ -420,7 +429,7 @@ async def _publish_transcript(
     }
     if audio_file_name:
         message["audio_file"] = f"radio-audio/{audio_file_name}"
-        message["audio_url"] = audio_url(config, audio_file_name)
+        message["audio_url"] = audio_url(audio_file_name)
 
     safe_publish(
         mqtt_client, config["mqtt_topic"], json.dumps(message),
