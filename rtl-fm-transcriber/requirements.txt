@@ -1,2 +1,2 @@
 paho-mqtt==2.2.0
-wyoming==1.11.0
+wyoming==1.12.0
